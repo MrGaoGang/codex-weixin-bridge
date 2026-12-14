@@ -189,6 +189,10 @@ export class AppServerCodexRunner {
     }
   }
 
+  async connect(): Promise<void> {
+    await this.ensureConnected();
+  }
+
   async listSkills(cwds: string[]): Promise<CodexSkillsList> {
     await this.ensureConnected();
     return await this.request("skills/list", { cwds, forceReload: true }) as CodexSkillsList;

@@ -227,6 +227,8 @@ npm start
 
 发送 `/model` 查看当前模型和可用模型，再发送 `/model <序号或模型 ID>` 切换当前会话；`/model default` 恢复继承 Web／Codex 设置。截图中的模型列表仅为示例，以本机实际返回为准。
 
+更新本机 Codex CLI 后，桥接会在下一次调用时检测可执行文件变化。正在执行的请求结束后再切换子进程，微信连接和会话保持连续。新进程初始化失败时继续使用旧进程。
+
 <img src="docs/images/new-cases/wechat-command.jpg" alt="微信中使用 /model 命令查看当前模型和可用模型" width="420" />
 
 #### 天气查询：自然语言获取信息
