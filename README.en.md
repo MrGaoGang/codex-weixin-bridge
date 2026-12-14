@@ -75,6 +75,8 @@ Send an image and name an installed skill and template. For example: “Use temp
 
 Send `/model` to see the current and available models, then `/model <number or model ID>` to switch the current session. Send `/model default` to restore inheritance from Web/Codex settings. The model list in the screenshot is an example; your local configuration determines the available options.
 
+After a local Codex CLI update, the bridge detects the changed executable on its next Codex operation. It waits for in-flight requests to finish before switching app-server processes, keeping the WeChat connection and session history. If the replacement fails to initialize, the previous process stays available.
+
 <img src="docs/images/new-cases/wechat-command.jpg" alt="Using the /model command in WeChat to list the current and available models" width="420" />
 
 ### Look up the weather in natural language

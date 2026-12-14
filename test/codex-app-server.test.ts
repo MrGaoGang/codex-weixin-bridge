@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { access, mkdtemp, readFile, rm } from "node:fs/promises";
+import { access, mkdtemp, readFile, rename, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -328,4 +328,78 @@ test("lists and toggles skills using the Codex skill configuration protocol", as
   await runner.setSkillEnabled("/tmp/skills/demo/SKILL.md", true);
   assert.equal((await runner.listSkills(["/tmp/project"])).data[0]?.skills[0]?.enabled, true);
   await assert.rejects(runner.setSkillEnabled("/missing/SKILL.md", false), /Unknown skill/);
+});
+
+test("refreshes the CLI after in-flight turns and keeps the old server if initialization fails", async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "codex-refresh-"));
+  const cli = path.join(dir, "codex.mjs");
+  const source = await readFile(path.join(fixturesDir, "fake-codex-app-server.mjs"), "utf8");
+  const runner = new HybridCodexRunner({ backend: "app-server", codexBin: cli, timeoutMs: 2_000 });
+  t.after(async () => {
+    runner.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  async function install(script: string) {
+    await writeFile(cli + ".new", script);
+    await rename(cli + ".new", cli);
+  }
+  await install(source);
+  assert.equal((await runner.listModels())[0]?.model, "configured-model");
+
+  let signalProgress!: () => void;
+  let finishProgress!: () => void;
+  const streaming = new Promise<void>((resolve) => { signalProgress = resolve; });
+  const finish = new Promise<void>((resolve) => { finishProgress = resolve; });
+  const turn = runner.run({
+    prompt: "old turn",
+    cwd: dir,
+    onProgress: async () => {
+      signalProgress();
+      await finish;
+    }
+  });
+  await streaming;
+  let refreshed = false;
+  let models: ReturnType<typeof runner.listModels>;
+  try {
+    await install(source.replaceAll("configured-model", "updated-model"));
+    models = runner.listModels().then((result) => {
+      refreshed = true;
+      return result;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    assert.equal(refreshed, false);
+  } finally {
+    finishProgress();
+  }
+  const original = await turn;
+  assert.equal(original.text, "reply:old turn");
+  assert.equal((await models)[0]?.model, "updated-model");
+  const resumed = await runner.run({ prompt: "new turn", cwd: dir, threadId: original.threadId });
+  assert.equal(resumed.threadId, original.threadId);
+  await install("process.exit(1);");
+  assert.equal((await runner.listModels())[0]?.model, "updated-model");
+  assert.equal((await runner.run({ prompt: "fallback", cwd: dir })).text, "reply:fallback");
+});
+
+test("refreshes when the standalone-style launcher symlink changes", { skip: process.platform === "win32" }, async (t) => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "codex-symlink-"));
+  const cli = path.join(dir, "codex.mjs");
+  const version1 = path.join(dir, "v1.mjs");
+  const version2 = path.join(dir, "v2.mjs");
+  const source = await readFile(path.join(fixturesDir, "fake-codex-app-server.mjs"), "utf8");
+  const runner = new HybridCodexRunner({ backend: "app-server", codexBin: cli, timeoutMs: 2_000 });
+  t.after(async () => {
+    runner.close();
+    await rm(dir, { recursive: true, force: true });
+  });
+  await writeFile(version1, source);
+  await writeFile(version2, source.replaceAll("configured-model", "updated-model"));
+  await symlink(version1, cli);
+  assert.equal((await runner.listModels())[0]?.model, "configured-model");
+  await symlink(version2, cli + ".new");
+  await rename(cli + ".new", cli);
+  const [first, second] = await Promise.all([runner.listModels(), runner.listModels()]);
+  assert.equal(first[0]?.model, "updated-model");
+  assert.deepEqual(first, second);
 });
