@@ -351,3 +351,17 @@ test("exposes files sent by Codex as session attachments", async (t) => {
     /not found/
   );
 });
+
+test("Web sends only uploaded images as native inputs and retains file paths", async (t) => {
+  const { manager, root, runs, history } = setup(t);
+  const session = manager.createSession("account-one", "alice@im.wechat", root, "Photos");
+  const names = ["图片 1.png", "notes.txt", "图 (2).jpg"];
+  await manager.continueSession("account-one", session.id, "compare", names.map(name => ({ name, data: Buffer.from(name) })));
+  const paths = runs[0].imagePaths as string[];
+  assert.deepEqual(paths.map(file => path.basename(file)), [names[0], names[2]]);
+  history[0].text = String(runs[0].prompt);
+  for (const file of paths) assert.ok(history[0].text.includes(file));
+  const [message] = await manager.getSessionMessages("account-one", session.id);
+  assert.equal(message.text, "compare");
+  assert.deepEqual(message.attachments?.map(item => item.name), names);
+});

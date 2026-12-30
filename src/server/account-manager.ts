@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { parseActionBlocks } from "../bridge/actions.js";
-import { buildPrompt, buildPromptPreview, parsePrompt } from "../bridge/format.js";
+import { buildTurnPrompt, buildPromptPreview, parsePrompt } from "../bridge/format.js";
 import type { PromptBufferItem } from "../bridge/prompt-buffer.js";
 import { BridgeService } from "../bridge/service.js";
 import { userFacingMessageHandlingError } from "../bridge/errors.js";
@@ -429,7 +429,7 @@ export class AccountManager {
     this.setSessionResponding(accountId, session.id, true);
     try {
       const result = await this.runnerFor(config).run({
-        prompt: buildPrompt(prompt, attachments, "Web"),
+        ...buildTurnPrompt(prompt, attachments, "Web"),
         cwd: session.workspace,
         threadId: session.threadId,
         model: session.model ?? config.model,

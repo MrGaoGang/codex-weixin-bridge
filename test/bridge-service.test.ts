@@ -263,8 +263,9 @@ test("buffers inbound image attachments and includes local paths in prompt done"
       }
     },
     runner: {
-      async run(input: { prompt: string }) {
+      async run(input: { prompt: string; imagePaths?: string[] }) {
         prompt = input.prompt;
+        assert.deepEqual(input.imagePaths, [prompt.match(/saved to ([^\]]+)/)?.[1]]);
         return { raw: "", text: "done" };
       },
       async stop() {}

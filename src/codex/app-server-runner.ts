@@ -14,6 +14,7 @@ export type AppServerRunnerOptions = {
 
 export type CodexRunnerInput = {
   prompt: string;
+  imagePaths?: string[];
   cwd: string;
   threadId?: string;
   model?: string;
@@ -154,7 +155,10 @@ export class AppServerCodexRunner {
 
       const turnResponse = await this.request("turn/start", compactObject({
         threadId,
-        input: [{ type: "text", text: input.prompt, text_elements: [] }],
+        input: [
+          { type: "text", text: input.prompt, text_elements: [] },
+          ...(input.imagePaths ?? []).map(path => ({ type: "localImage", path }))
+        ],
         cwd: input.cwd,
         approvalPolicy: this.options.approvalPolicy ?? "never",
         model: input.model,
@@ -778,10 +782,10 @@ function extractUserMessageText(value: unknown): string {
       return item.text;
     }
     if (item.type === "localImage" && typeof item.path === "string") {
-      return `[本机图片: ${item.path}]`;
+      return value.some(part => part?.type === "text" && part.text?.includes(` saved to ${item.path}]`)) ? "" : `[本机图片: ${item.path}]`;
     }
     if (item.type === "image" && typeof item.url === "string") {
-      return `[图片: ${item.url}]`;
+      return item.url.startsWith("data:") ? "[图片]" : `[图片: ${item.url}]`;
     }
     return "";
   }).filter(Boolean).join("\n").trim();

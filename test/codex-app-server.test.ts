@@ -403,3 +403,14 @@ test("refreshes when the standalone-style launcher symlink changes", { skip: pro
   assert.equal(first[0]?.model, "updated-model");
   assert.deepEqual(first, second);
 });
+
+test("attaches ordered local images on new and resumed turns", async (t) => {
+  const runner = new AppServerCodexRunner({ codexBin: path.join(fixturesDir, "fake-codex-app-server.mjs") });
+  t.after(() => runner.close());
+  const imagePaths = [String.raw`C:\我的 图片\图.png`, "D:/photo two.jpg"];
+  for (const threadId of [undefined, "existing"]) {
+    const result = await runner.run({ cwd: "/tmp/project", prompt: "permissions", threadId, imagePaths });
+    const { turn } = JSON.parse(result.text.slice("reply:".length));
+    assert.deepEqual(turn.input.slice(1), imagePaths.map(path => ({ type: "localImage", path })));
+  }
+});
