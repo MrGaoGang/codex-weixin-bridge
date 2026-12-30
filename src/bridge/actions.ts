@@ -24,7 +24,7 @@ export type ParsedActionBlocks = {
 };
 
 const ACTION_BLOCK_RE = /```codex-weixin(?:-server)?-actions\s*([\s\S]*?)```/gi;
-const MARKDOWN_LINK_RE = /(!)?\[[^\]]*]\(([^)]+)\)/g;
+const MARKDOWN_LINK_RE = /(!)?\[[^\]]*]\(((?:[^()\r\n]|\([^()\r\n]*\))+)\)/g;
 
 function isAbsoluteLocalPath(value: string): boolean {
   return path.isAbsolute(value) || /^[a-zA-Z]:[\\/]/.test(value) || /^\\\\/.test(value);
@@ -73,8 +73,13 @@ function normalizeLocalMarkdownTarget(raw: string): string | undefined {
   return isAbsoluteLocalPath(target) ? target : undefined;
 }
 
+function sendPathKey(action: SendAction): string {
+  const value = action.path.toLowerCase();
+  return /^[a-z]:[\\/]/.test(value) ? value.replaceAll("\\", "/") : value;
+}
+
 function appendSendAction(actions: BridgeActions, seen: Set<string>, action: SendAction): void {
-  const key = action.path.toLowerCase();
+  const key = sendPathKey(action);
   if (seen.has(key)) {
     return;
   }
@@ -83,7 +88,7 @@ function appendSendAction(actions: BridgeActions, seen: Set<string>, action: Sen
 }
 
 function extractLocalMarkdownLinks(text: string, actions: BridgeActions): string {
-  const seen = new Set(actions.send.map((action) => action.path.toLowerCase()));
+  const seen = new Set(actions.send.map(sendPathKey));
   const keptLines: string[] = [];
   for (const line of text.split(/\r?\n/)) {
     let containsLocalTarget = false;
@@ -136,7 +141,7 @@ export function parseActionBlocks(text: string): ParsedActionBlocks {
     };
 
     if (Array.isArray(parsed.send)) {
-      const seen = new Set(actions.send.map((action) => action.path.toLowerCase()));
+      const seen = new Set(actions.send.map(sendPathKey));
       for (const action of parsed.send.map(normalizeSendAction)) {
         appendSendAction(actions, seen, action);
       }

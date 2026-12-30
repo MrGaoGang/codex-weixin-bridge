@@ -218,3 +218,16 @@ test("passes approval policy alongside sandbox for new and resumed exec turns", 
     assert.equal(args[args.indexOf("--sandbox") + 1], "danger-full-access");
   }
 });
+
+test("passes each image as a separate argument for fresh and resumed exec turns", () => {
+  const imagePaths = [String.raw`C:\我的 图片\图 (1).png`, "D:/photo two.jpg"];
+  for (const threadId of [undefined, "existing"]) {
+    for (const sandbox of [undefined, "workspace-write"] as const) {
+      const args = buildCodexExecArgs({ cwd: "/tmp", prompt: "compare", threadId, sandbox, imagePaths });
+      const start = args.indexOf("--image");
+      assert.ok(start > args.indexOf("resume"));
+      assert.deepEqual(args.slice(start, start + 4), ["--image", imagePaths[0], "--image", imagePaths[1]]);
+      assert.equal(args.at(-1), "compare");
+    }
+  }
+});

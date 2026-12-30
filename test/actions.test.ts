@@ -95,3 +95,17 @@ test("accepts legacy codex-weixin-server action blocks from existing threads", (
 
   assert.deepEqual(parsed.actions.send, [{ type: "file", path: "/tmp/legacy.txt" }]);
 });
+
+test("preserves parentheses and spaces in Windows image links", () => {
+  const parsed = parseActionBlocks("![图](<D:/我的%20图片/照片 (1).png>)");
+  assert.deepEqual(parsed.actions.send, [{ type: "image", path: "D:/我的 图片/照片 (1).png" }]);
+});
+
+test("sends a Windows image once across JSON and Markdown path styles", () => {
+  const image = { type: "image", path: String.raw`C:\Users\张三\图.png` };
+  const parsed = parseActionBlocks([
+    "```codex-weixin-actions", JSON.stringify({ send: [image] }), "```",
+    "![图](c:/Users/张三/图.png)"
+  ].join("\n"));
+  assert.deepEqual(parsed.actions.send, [image]);
+});

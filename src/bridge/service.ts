@@ -2,7 +2,7 @@ import path from "node:path";
 import { AccessController } from "./access.js";
 import { parseActionBlocks } from "./actions.js";
 import { automaticSessionTextHistory, buildTopicSummary, estimateContextTokens, isTopicCandidate, sanitizeTopicText } from "./automatic-session.js";
-import { buildPrompt, buildPromptPreview, chunkText, parsePrompt } from "./format.js";
+import { buildTurnPrompt, buildPromptPreview, chunkText, parsePrompt } from "./format.js";
 import { PromptBuffer } from "./prompt-buffer.js";
 import type { CodexModelOption, CodexRuntimeInfo } from "../codex/app-server-runner.js";
 import { HybridCodexRunner } from "../codex/runner.js";
@@ -438,7 +438,7 @@ export class BridgeService {
       await this.withTyping(message.senderId, async () => {
         console.log(`[codex-weixin] starting Codex turn for ${message.senderId} in ${workspace}`);
         const result = await this.runner.run({
-          prompt: buildPrompt(text, attachments),
+          ...buildTurnPrompt(text, attachments, "WeChat"),
           cwd: workspace,
           threadId,
           model: session.model ?? this.options.config.model,

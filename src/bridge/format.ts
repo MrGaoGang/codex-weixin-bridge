@@ -1,28 +1,40 @@
 import type { PromptBufferItem } from "./prompt-buffer.js";
 
+const ATTACHMENT_INSTRUCTION = "When a WeChat attachment line includes a local path, inspect the saved local attachment with available tools before answering.";
 const BRIDGE_ACTION_INSTRUCTIONS = [
   "WeChat bridge rule: when you need to send a local image, video, or file to the user, do not use Markdown local file links.",
-  "When a WeChat attachment line includes a local path, inspect the saved local attachment with available tools before answering.",
+  ATTACHMENT_INSTRUCTION,
   "Use a fenced codex-weixin-actions JSON block instead, for example:",
   "```codex-weixin-actions",
   "{\"send\":[{\"type\":\"image\",\"path\":\"C:/absolute/path/image.png\"},{\"type\":\"video\",\"path\":\"C:/absolute/path/video.mp4\"}]}",
   "```"
 ].join("\n");
+const IMAGE_INSTRUCTIONS = BRIDGE_ACTION_INSTRUCTIONS.replace(
+  ATTACHMENT_INSTRUCTION,
+  "Images are attached directly in the listed order. Use their saved paths for file operations."
+);
 const LEGACY_BRIDGE_ACTION_INSTRUCTIONS = BRIDGE_ACTION_INSTRUCTIONS
   .replaceAll("codex-weixin-actions", "codex-weixin-server-actions");
+
+export function buildTurnPrompt(text: string, attachments: PromptBufferItem[], source: "WeChat" | "Web") {
+  const imagePaths = attachments.flatMap(item => item.kind === "image" ? [item.path] : []);
+  return { prompt: buildPrompt(text, attachments, source), ...(imagePaths.length ? { imagePaths } : {}) };
+}
 
 export function buildPrompt(
   text: string,
   attachments: PromptBufferItem[] = [],
   attachmentSource: "WeChat" | "Web" = "WeChat"
 ): string {
-  const lines: string[] = [BRIDGE_ACTION_INSTRUCTIONS];
+  const lines: string[] = [attachments.some(item => item.kind === "image") ? IMAGE_INSTRUCTIONS : BRIDGE_ACTION_INSTRUCTIONS];
   if (text.trim()) {
     lines.push(text.trim());
   }
   for (const attachment of attachments) {
     if (attachment.kind === "text") {
       lines.push(attachment.text);
+    } else if (attachment.kind === "image") {
+      lines.push(`[${attachmentSource} image: ${attachment.label} saved to ${attachment.path}]\nSee attached image.`);
     } else {
       lines.push(`[${attachmentSource} ${attachment.kind}: ${attachment.label} saved to ${attachment.path}]\nInspect the saved local attachment before answering.`);
     }
@@ -59,7 +71,7 @@ export function buildPromptPreview(text: string, attachments: PromptPreviewItem[
 
 export function parsePrompt(text: string): { text: string; attachments: PromptAttachment[] } {
   let normalized = text.trim();
-  for (const instructions of [BRIDGE_ACTION_INSTRUCTIONS, LEGACY_BRIDGE_ACTION_INSTRUCTIONS]) {
+  for (const instructions of [IMAGE_INSTRUCTIONS, BRIDGE_ACTION_INSTRUCTIONS, LEGACY_BRIDGE_ACTION_INSTRUCTIONS]) {
     if (normalized.startsWith(instructions)) {
       normalized = normalized.slice(instructions.length).trim();
       break;
@@ -67,7 +79,7 @@ export function parsePrompt(text: string): { text: string; attachments: PromptAt
   }
   const attachments: PromptAttachment[] = [];
   const visibleText = normalized.replace(
-    /^\[(WeChat|Web) (file|image|video|audio): (.+) saved to (.+)]\nInspect the saved local attachment before answering\.$/gm,
+    /^\[(WeChat|Web) (file|image|video|audio): (.+) saved to (.+)]\n(?:Inspect the saved local attachment before answering|See attached image)\.$/gm,
     (_match, source: PromptAttachment["source"], kind: PromptAttachment["kind"], label: string, filePath: string) => {
       attachments.push({ source, kind, label, path: filePath });
       return "";

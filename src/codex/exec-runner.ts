@@ -6,6 +6,7 @@ import type { CodexApprovalPolicy, CodexExecSandbox } from "./sandbox.js";
 
 export type BuildCodexExecArgsInput = {
   prompt: string;
+  imagePaths?: string[];
   cwd: string;
   threadId?: string;
   sandbox?: CodexExecSandbox;
@@ -21,6 +22,7 @@ export function buildCodexExecArgs(input: BuildCodexExecArgsInput): string[] {
   if (input.ephemeral && input.threadId) {
     throw new Error("ephemeral Codex runs cannot resume a persistent thread");
   }
+  const imageArgs = (input.imagePaths ?? []).flatMap(path => ["--image", path]);
   const runtimeArgs = [
     ...(input.approvalPolicy ? ["-c", `approval_policy=${JSON.stringify(input.approvalPolicy)}`] : []),
     ...(input.model ? ["--model", input.model] : []),
@@ -36,11 +38,12 @@ export function buildCodexExecArgs(input: BuildCodexExecArgsInput): string[] {
         ...runtimeArgs,
         "--json",
         "resume",
+        ...imageArgs,
         input.threadId,
         input.prompt
       ];
     }
-    return ["exec", "resume", "--skip-git-repo-check", ...runtimeArgs, "--json", input.threadId, input.prompt];
+    return ["exec", "resume", "--skip-git-repo-check", ...runtimeArgs, ...imageArgs, "--json", input.threadId, input.prompt];
   }
   return [
     "exec",
@@ -48,6 +51,7 @@ export function buildCodexExecArgs(input: BuildCodexExecArgsInput): string[] {
     "--skip-git-repo-check",
     ...(input.sandbox ? ["--sandbox", input.sandbox] : []),
     ...runtimeArgs,
+    ...imageArgs,
     "--json",
     input.prompt
   ];

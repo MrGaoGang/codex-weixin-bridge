@@ -254,6 +254,8 @@ A dismissed or expired context suggestion is not repeated for the same session a
 
 Regular messages enter the active session. Images, files, videos, and voice/audio without transcription are saved under the account's inbound directory and added to the prompt by local path. WeChat voice transcription is preferred when available.
 
+WeChat and Web attachments recognized as images are sent to Codex in order as native image inputs. Local paths remain available for editing. The model must support images and the Codex process must be able to read the files.
+
 ## Sending local files
 
 Codex can request local-file delivery in its final response:
